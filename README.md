@@ -113,7 +113,7 @@ Version 1.1 is a lightweight migration prototype. The Windows build and real rec
 
 ### Designed for simplicity. Built for everyday creativity.
 
-**Developed by Methum TP**
+**Developed by Methuuum**
 
 [![GitHub](https://img.shields.io/badge/GitHub-methuuum-181717?style=for-the-badge&logo=github)](https://github.com/methuuum)
 

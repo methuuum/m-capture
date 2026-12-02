@@ -1,0 +1,1 @@
+window.capturePicker.sources().then(sources=>{const root=document.getElementById('sources');for(const s of sources){const b=document.createElement('button'),img=document.createElement('img');img.src=s.thumbnail;b.append(img,document.createTextNode(s.name));b.onclick=()=>window.capturePicker.choose(s.id);root.append(b);}});

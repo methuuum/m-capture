@@ -1,5 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{path::PathBuf, sync::Mutex};
+mod preview;
+#[tauri::command]
+async fn desktop_preview() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(preview::capture).await.map_err(|e| e.to_string())?
+}
 use tauri::{AppHandle, Manager, State, ipc::{Request, InvokeBody}};
 use tauri_plugin_dialog::DialogExt;
 struct Destination(Mutex<Option<PathBuf>>);
@@ -29,8 +34,8 @@ async fn install_update(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
     let result = match action.as_str() {
-        "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(440., 270.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
-        "restore" => { window.set_size(tauri::LogicalSize::new(1100.,820.)).map_err(|e| e.to_string())?; window.set_always_on_top(false) },
+        "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_min_size(Some(tauri::LogicalSize::new(340., 180.))).map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(440., 230.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
+        "restore" => { window.set_min_size(Some(tauri::LogicalSize::new(680.,480.))).map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(940.,600.)).map_err(|e| e.to_string())?; window.set_always_on_top(false) },
         _ => return Err("Unknown window action".into())
     }; result.map_err(|e| e.to_string())
 }
@@ -57,6 +62,6 @@ fn main() {
  if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); }
  Ok(())
  }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); let _=w.minimize();} }).manage(Destination(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![choose_save_path, save_recording, window_action, install_update, quit_app, open_recording])
+        .invoke_handler(tauri::generate_handler![choose_save_path, save_recording, window_action, install_update, quit_app, open_recording, desktop_preview])
         .run(tauri::generate_context!()).expect("M Capture failed to start");
 }

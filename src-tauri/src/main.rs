@@ -29,9 +29,7 @@ async fn install_update(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
     let result = match action.as_str() {
-        "drag" => window.start_dragging(), "minimize" => window.minimize(), "hide" => window.minimize(),
-        "maximize" => if window.is_maximized().map_err(|e| e.to_string())? {window.unmaximize()} else {window.maximize()},
-        "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(420., 240.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
+        "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(440., 270.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
         "restore" => { window.set_size(tauri::LogicalSize::new(1100.,820.)).map_err(|e| e.to_string())?; window.set_always_on_top(false) },
         _ => return Err("Unknown window action".into())
     }; result.map_err(|e| e.to_string())

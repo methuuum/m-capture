@@ -1,10 +1,10 @@
 <div align="center">
 
 # ◉ M CAPTURE
-### UI EVOLUTION · v1.2.0
+### UI EVOLUTION · v1.2.1
 **Record beautifully. Create effortlessly.**
 
-![Version](https://img.shields.io/badge/version-1.2.0-8b5cf6?style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?style=for-the-badge&logo=tauri) ![Rust](https://img.shields.io/badge/Rust-backend-orange?style=for-the-badge&logo=rust) ![Windows](https://img.shields.io/badge/Windows-x64-0078d4?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.2.1-8b5cf6?style=for-the-badge) ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?style=for-the-badge&logo=tauri) ![Rust](https://img.shields.io/badge/Rust-backend-orange?style=for-the-badge&logo=rust) ![Windows](https://img.shields.io/badge/Windows-x64-0078d4?style=for-the-badge)
 
 [Download Releases](https://github.com/methuuum/m-capture/releases) · [Developer](https://github.com/methuuum)
 
@@ -35,7 +35,7 @@ Close the old app (including tray if applicable), then run the new NSIS x64 inst
 npm install
 npm run build:windows -- --target x86_64-pc-windows-msvc
 ```
-Windows requires Rust MSVC, Microsoft C++ build tools, Node and WebView2. GitHub Actions can build without local installation. Replace the existing Tauri project files, including `.github/workflows/windows.yml`. Tag `v1.2.0` on the updated main branch to publish the EXE; manual workflow builds produce artifacts. Keep package.json, Cargo.toml and tauri.conf.json versions synchronized.
+Windows requires Rust MSVC, Microsoft C++ build tools, Node and WebView2. GitHub Actions can build without local installation. Replace the existing Tauri project files, including `.github/workflows/windows.yml`. Tag `v1.2.1` on the updated main branch to publish the EXE; manual workflow builds produce artifacts. Keep package.json, Cargo.toml and tauri.conf.json versions synchronized.
 
 ## Signed updater (optional)
 1. Run `npm install`, then `npm run tauri -- signer generate -w ~/.tauri/mcapture.key` locally. Keep the private key backed up and never commit it.
@@ -59,3 +59,6 @@ Native Windows capture engine · streaming writes · global shortcuts · separat
 [github.com/methuuum](https://github.com/methuuum)
 
 </div>
+
+## v1.2.1 startup hotfix
+Unsigned builds skip updater initialization. Tray setup failures no longer abort startup. Splash has a fallback removal timer. Close controls minimize the window. Windows runtime verification pending.

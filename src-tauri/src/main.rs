@@ -29,7 +29,7 @@ async fn install_update(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
     let result = match action.as_str() {
-        "drag" => window.start_dragging(), "minimize" => window.minimize(), "hide" => window.hide(),
+        "drag" => window.start_dragging(), "minimize" => window.minimize(), "hide" => window.minimize(),
         "maximize" => if window.is_maximized().map_err(|e| e.to_string())? {window.unmaximize()} else {window.maximize()},
         "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(420., 240.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
         "restore" => { window.set_size(tauri::LogicalSize::new(1100.,820.)).map_err(|e| e.to_string())?; window.set_always_on_top(false) },
@@ -45,13 +45,20 @@ fn open_recording(path: String) -> Result<(),String> {
  std::process::Command::new("explorer.exe").arg(p).spawn().map_err(|e|e.to_string())?; Ok(())
 }
 fn main() {
-    tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_updater::Builder::new().build()).setup(|app| {
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    if !option_env!("UPDATER_PUBLIC_KEY").unwrap_or("").is_empty() { builder = builder.plugin(tauri_plugin_updater::Builder::new().build()); }
+    builder.setup(|app| {
+ let tray_result = (|| -> tauri::Result<()> {
  let show = tauri::menu::MenuItem::with_id(app,"show","Open M Capture",true,None::<&str>)?;
  let menu = tauri::menu::Menu::with_items(app,&[&show])?;
  let mut tray = tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip("M Capture").on_menu_event(|app,event| { if event.id().as_ref()=="show" { if let Some(w)=app.get_webview_window("main") { let _=w.show(); let _=w.unminimize(); let _=w.set_focus(); } } });
  if let Some(icon)=app.default_window_icon() { tray=tray.icon(icon.clone()); }
  tray.build(app)?; Ok(())
- }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); let _=w.hide();} }).manage(Destination(Mutex::new(None)))
+ })();
+ if let Err(e) = tray_result { eprintln!("Tray initialization failed: {e}"); }
+ if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); }
+ Ok(())
+ }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); let _=w.minimize();} }).manage(Destination(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![choose_save_path, save_recording, window_action, install_update, quit_app, open_recording])
         .run(tauri::generate_context!()).expect("M Capture failed to start");
 }

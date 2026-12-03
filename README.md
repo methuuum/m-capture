@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/assets/m-capture-logo.png" width="110" alt="M Capture logo">
+<img src="docs/assets/m-capture-banner.webp" width="100%" alt="M Capture — The M App Family">
 
 # M CAPTURE
 ### PRECISION UPDATE · v1.2.4

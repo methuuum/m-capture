@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{path::PathBuf, sync::Mutex};
-use tauri::{AppHandle, State, ipc::{Request, InvokeBody}};
+use tauri::{AppHandle, Manager, State, ipc::{Request, InvokeBody}};
 use tauri_plugin_dialog::DialogExt;
 struct Destination(Mutex<Option<PathBuf>>);
 #[tauri::command]
@@ -16,8 +16,42 @@ fn save_recording(request: Request<'_>, state: State<'_, Destination>) -> Result
     let path = state.0.lock().map_err(|e| e.to_string())?.take().ok_or("Choose a save location first")?;
     std::fs::write(path, bytes).map_err(|e| e.to_string())
 }
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<String, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    if option_env!("UPDATER_PUBLIC_KEY").unwrap_or("").is_empty() { return Err("Signed updater not configured. Download the installer from GitHub Releases.".into()); }
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+        update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        Ok("Update installed".into())
+    } else { Ok("Already up to date".into()) }
+}
+#[tauri::command]
+fn window_action(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
+    let result = match action.as_str() {
+        "drag" => window.start_dragging(), "minimize" => window.minimize(), "hide" => window.hide(),
+        "maximize" => if window.is_maximized().map_err(|e| e.to_string())? {window.unmaximize()} else {window.maximize()},
+        "compact" => { window.unmaximize().map_err(|e| e.to_string())?; window.set_size(tauri::LogicalSize::new(420., 240.)).map_err(|e| e.to_string())?; window.set_always_on_top(true) },
+        "restore" => { window.set_size(tauri::LogicalSize::new(1100.,820.)).map_err(|e| e.to_string())?; window.set_always_on_top(false) },
+        _ => return Err("Unknown window action".into())
+    }; result.map_err(|e| e.to_string())
+}
+#[tauri::command]
+fn quit_app(app: AppHandle) { app.exit(0); }
+#[tauri::command]
+fn open_recording(path: String) -> Result<(),String> {
+ let p=std::path::Path::new(&path);
+ if !p.is_file() || !matches!(p.extension().and_then(|e| e.to_str()),Some("mp4"|"webm")) {return Err("Recording not found".into());}
+ std::process::Command::new("explorer.exe").arg(p).spawn().map_err(|e|e.to_string())?; Ok(())
+}
 fn main() {
-    tauri::Builder::default().plugin(tauri_plugin_dialog::init()).manage(Destination(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![choose_save_path, save_recording])
+    tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_updater::Builder::new().build()).setup(|app| {
+ let show = tauri::menu::MenuItem::with_id(app,"show","Open M Capture",true,None::<&str>)?;
+ let menu = tauri::menu::Menu::with_items(app,&[&show])?;
+ let mut tray = tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip("M Capture").on_menu_event(|app,event| { if event.id().as_ref()=="show" { if let Some(w)=app.get_webview_window("main") { let _=w.show(); let _=w.unminimize(); let _=w.set_focus(); } } });
+ if let Some(icon)=app.default_window_icon() { tray=tray.icon(icon.clone()); }
+ tray.build(app)?; Ok(())
+ }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); let _=w.hide();} }).manage(Destination(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![choose_save_path, save_recording, window_action, install_update, quit_app, open_recording])
         .run(tauri::generate_context!()).expect("M Capture failed to start");
 }

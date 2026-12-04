@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use std::{path::PathBuf, sync::Mutex};
 mod preview;
+mod native_recorder;
+use native_recorder::NativeRecorder;
 // Monitor coordinates are obtained from the operating system, not from arbitrary capture rectangles.
 type Display = (String, i32, i32, u32, u32, bool);
 #[tauri::command]
@@ -28,6 +29,20 @@ fn set_exit_guard(state: State<'_, ExitGuard>, unsaved: bool) {
 }
 fn request_exit(app: &AppHandle) {
     let state = app.state::<ExitGuard>();
+    if app.state::<NativeRecorder>().is_active() {
+        if state.prompting.swap(true, Ordering::SeqCst) { return; }
+        let handle = app.clone();
+        app.dialog().message("Stop and save the active recording before exiting? The app will close after finalization.")
+            .title("Exit M Capture?").buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancel).show(move |yes| {
+                if !yes { handle.state::<ExitGuard>().prompting.store(false, Ordering::SeqCst); return; }
+                let _ = handle.state::<NativeRecorder>().send("stop");
+                std::thread::spawn(move || {
+                    while handle.state::<NativeRecorder>().is_active() { std::thread::sleep(std::time::Duration::from_millis(200)); }
+                    if handle.state::<NativeRecorder>().saved() { handle.exit(0); } else { handle.state::<ExitGuard>().prompting.store(false, Ordering::SeqCst); }
+                });
+            });
+        return;
+    }
     if !state.unsaved.load(Ordering::SeqCst) { app.exit(0); return; }
     if state.prompting.swap(true, Ordering::SeqCst) { return; }
     let handle = app.clone();
@@ -35,22 +50,8 @@ fn request_exit(app: &AppHandle) {
         .title("Exit M Capture?").buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancel)
         .show(move |yes| { handle.state::<ExitGuard>().prompting.store(false, Ordering::SeqCst); if yes { handle.exit(0); } });
 }
-use tauri::{AppHandle, Manager, State, ipc::{Request, InvokeBody}};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
-struct Destination(Mutex<Option<PathBuf>>);
-#[tauri::command]
-async fn choose_save_path(app: AppHandle, state: State<'_, Destination>, name: String) -> Result<Option<String>, String> {
-    let picked = app.dialog().file().set_file_name(name).blocking_save_file();
-    let path = match picked { Some(p) => Some(p.into_path().map_err(|e| e.to_string())?), None => None };
-    *state.0.lock().map_err(|e| e.to_string())? = path.clone();
-    Ok(path.map(|p| p.to_string_lossy().into_owned()))
-}
-#[tauri::command]
-fn save_recording(request: Request<'_>, state: State<'_, Destination>) -> Result<(), String> {
-    let bytes = match request.body() { InvokeBody::Raw(b) => b, _ => return Err("Expected binary recording".into()) };
-    let path = state.0.lock().map_err(|e| e.to_string())?.take().ok_or("Choose a save location first")?;
-    std::fs::write(path, bytes).map_err(|e| e.to_string())
-}
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<String, String> {
     use tauri_plugin_updater::UpdaterExt;
@@ -92,7 +93,7 @@ fn main() {
  if let Err(e) = tray_result { eprintln!("Tray initialization failed: {e}"); }
  if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); }
  Ok(())
- }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); request_exit(w.app_handle());} }).manage(Destination(Mutex::new(None))).manage(ExitGuard::default())
-        .invoke_handler(tauri::generate_handler![choose_save_path, save_recording, window_action, install_update, quit_app, open_recording, desktop_preview, list_displays, set_exit_guard])
+ }).on_window_event(|w,e| { if let tauri::WindowEvent::CloseRequested {api,..}=e {api.prevent_close(); request_exit(w.app_handle());} }).manage(ExitGuard::default()).manage(NativeRecorder::default())
+        .invoke_handler(tauri::generate_handler![window_action, install_update, quit_app, open_recording, desktop_preview, list_displays, set_exit_guard, native_recorder::native_sources, native_recorder::native_start, native_recorder::native_status, native_recorder::native_control])
         .run(tauri::generate_context!()).expect("M Capture failed to start");
 }

@@ -1,0 +1,41 @@
+name: Publish tested v1.3.0 installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v130.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 69ded13d039a58c1bbe733d2d4bd30f4e09a64ad
+      - name: Verify tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/47320128850 --jq '.head_sha + " " + .conclusion' | grep -Fx '69ded13d039a58c1bbe733d2d4bd30f4e09a64ad success'
+      - uses: actions/download-artifact@v4
+        with:
+          name: M-Capture-Tauri-Windows
+          run-id: 47320128850
+          github-token: ${{ github.token }}
+          path: tested-installer
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t installers < <(find tested-installer -type f -name '*.exe')
+          test "${#installers[@]}" -eq 1
+          if gh release view v1.3.0 >/dev/null 2>&1; then
+            echo 'Release already exists; not overwriting.'
+            exit 1
+          fi
+          gh release create v1.3.0 "${installers[0]}" --target 69ded13d039a58c1bbe733d2d4bd30f4e09a64ad --title 'M Capture v1.3.0 — Native Edition' --notes-file RELEASE-v1.3.0.md --latest
